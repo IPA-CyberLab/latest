@@ -9,7 +9,6 @@ import (
 	ferrors "github.com/IPA-CyberLab/latest/pkg/fetch/internal/errors"
 	"github.com/IPA-CyberLab/latest/pkg/fetch/internal/github"
 	"github.com/IPA-CyberLab/latest/pkg/fetch/internal/goruntime"
-	"github.com/IPA-CyberLab/latest/pkg/fetch/internal/hashicorp"
 	"github.com/IPA-CyberLab/latest/pkg/fetch/internal/maven"
 	"github.com/IPA-CyberLab/latest/pkg/releases"
 	"github.com/prometheus/client_golang/prometheus"
@@ -18,7 +17,6 @@ import (
 )
 
 var fetchImpls = []func(ctx context.Context, softwareId string) (releases.Releases, error){
-	hashicorp.Fetch,
 	goruntime.Fetch,
 	apache.Fetch,
 	maven.Fetch,
@@ -48,8 +46,7 @@ func (Direct) Fetch(ctx context.Context, softwareId string) (rs releases.Release
 		if err == nil {
 			return
 		} else {
-			var parseErr ferrors.ErrSoftwareIdParseFailed
-			if !errors.As(err, &parseErr) {
+			if _, ok := errors.AsType[ferrors.ErrSoftwareIdParseFailed](err); !ok {
 				return
 			}
 			zap.S().Debugf("%s", err)

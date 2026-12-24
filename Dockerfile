@@ -1,3 +1,4 @@
 FROM gcr.io/distroless/base
-COPY latest /
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/latest /
 ENTRYPOINT ["/latest"]

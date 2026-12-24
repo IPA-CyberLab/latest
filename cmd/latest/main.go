@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 
@@ -27,7 +28,7 @@ func ExitCodeOfError(err error) int {
 }
 
 func main() {
-	if err := app.New().Run(os.Args); err != nil {
+	if err := app.New().Run(context.Background(), os.Args); err != nil {
 		// omit stacktrace
 		zap.L().WithOptions(zap.AddStacktrace(zap.FatalLevel)).Error(err.Error())
 		os.Exit(ExitCodeOfError(err))

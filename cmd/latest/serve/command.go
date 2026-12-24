@@ -1,11 +1,12 @@
 package serve
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 	"go.uber.org/zap"
 
 	"github.com/IPA-CyberLab/latest/pkg/exporter"
@@ -33,7 +34,7 @@ var Command = &cli.Command{
 			Value: ":16480",
 		},
 	},
-	Action: func(c *cli.Context) error {
+	Action: func(_ context.Context, c *cli.Command) error {
 		mux := http.NewServeMux()
 
 		fetcher := fetch.NewCachedFetcher(fetch.Direct{})
