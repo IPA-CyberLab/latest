@@ -80,7 +80,7 @@ func TestParse(t *testing.T) {
 				]
 			 }]`,
 			releases.Releases{
-				{"go1.15.6", semver.MustParse("1.15.6"), false, []string{
+				{OriginalName: "go1.15.6", Version: semver.MustParse("1.15.6"), Prerelease: false, AssetURLs: []string{
 					"https://dl.google.com/go/go1.15.6.src.tar.gz",
 					"https://dl.google.com/go/go1.15.6.darwin-amd64.tar.gz",
 					"https://dl.google.com/go/go1.15.6.windows-amd64.msi",
@@ -103,7 +103,7 @@ func TestParse(t *testing.T) {
 				 }]
 			 }]`,
 			releases.Releases{
-				{"go1.15", semver.MustParse("1.15.0"), false, []string{
+				{OriginalName: "go1.15", Version: semver.MustParse("1.15.0"), Prerelease: false, AssetURLs: []string{
 					"https://dl.google.com/go/go1.15.src.tar.gz",
 				}},
 			},

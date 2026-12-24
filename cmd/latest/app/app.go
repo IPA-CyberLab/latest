@@ -1,10 +1,10 @@
 package app
 
 import (
+	"context"
 	"fmt"
-	"io"
 
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
@@ -14,12 +14,12 @@ import (
 	"github.com/IPA-CyberLab/latest/version"
 )
 
-func New() *cli.App {
-	app := cli.NewApp()
+func New() *cli.Command {
+	app := &cli.Command{}
 	app.Name = "latest"
 	app.Usage = "Query latest release versions"
-	app.Authors = []*cli.Author{
-		{Name: "yzp0n", Email: "yzp0n@coe.ad.jp"},
+	app.Authors = []any{
+		"yzp0n <yzp0n@coe.ad.jp>",
 	}
 	app.Version = fmt.Sprintf("%s.%s", version.Version, version.Commit)
 	app.Commands = []*cli.Command{
@@ -41,7 +41,7 @@ func New() *cli.App {
 			Usage: "Enable verbose output",
 		},
 	}
-	BeforeImpl := func(c *cli.Context) error {
+	app.Before = func(ctx context.Context, c *cli.Command) (context.Context, error) {
 		var logger *zap.Logger
 		if loggeri, ok := app.Metadata["Logger"]; ok {
 			logger = loggeri.(*zap.Logger)
@@ -62,27 +62,15 @@ func New() *cli.App {
 			logger, err = cfg.Build(
 				zap.AddStacktrace(zap.NewAtomicLevelAt(zap.DPanicLevel)))
 			if err != nil {
-				return err
+				return ctx, err
 			}
 		}
 
 		zap.ReplaceGlobals(logger)
 
-		return nil
+		return ctx, nil
 	}
-	app.Before = func(c *cli.Context) error {
-		if err := BeforeImpl(c); err != nil {
-			// Print error message to stderr
-			app.Writer = app.ErrWriter
-
-			// Suppress help message on app.Before() failure.
-			cli.HelpPrinter = func(_ io.Writer, _ string, _ interface{}) {}
-			return err
-		}
-
-		return nil
-	}
-	app.After = func(c *cli.Context) error {
+	app.After = func(context.Context, *cli.Command) error {
 		_ = zap.L().Sync()
 		return nil
 	}

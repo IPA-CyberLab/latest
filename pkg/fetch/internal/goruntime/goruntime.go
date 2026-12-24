@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
-	"net/http"
 	"regexp"
 	"sort"
 	"time"
@@ -28,7 +26,7 @@ var secondsHistogram = promauto.NewHistogram(prometheus.HistogramOpts{
 	Help: "Seconds took to fetch golang releases json.",
 })
 
-const endpoint = "https://golang.org/dl/?mode=json&include=all"
+const endpoint = "https://go.dev/dl/?mode=json&include=all"
 
 func getJson(ctx context.Context) ([]byte, error) {
 	start := time.Now()
@@ -36,25 +34,7 @@ func getJson(ctx context.Context) ([]byte, error) {
 		secondsHistogram.Observe(time.Since(start).Seconds())
 	}()
 
-	hc := httpcli.HttpClient
-
-	req, err := http.NewRequestWithContext((ctx), "GET", endpoint, nil)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to construct http.Request: %w", err)
-	}
-
-	resp, err := hc.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to issue request to %s: %w", endpoint, err)
-	}
-	defer resp.Body.Close()
-
-	bs, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read body of %s: %w", endpoint, err)
-	}
-
-	return bs, nil
+	return httpcli.Get(ctx, endpoint)
 }
 
 var reGoSoftwareId = regexp.MustCompile(`^[Gg]o(lang)?$`)

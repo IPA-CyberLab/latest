@@ -1,31 +1,33 @@
 package list
 
 import (
+	"context"
 	"fmt"
 
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 
 	"github.com/IPA-CyberLab/latest/pkg/fetch"
 	"github.com/IPA-CyberLab/latest/pkg/parser"
 )
 
 var Command = &cli.Command{
-	Name:  "list",
-	Usage: "List all releases of the specified software",
+	Name:      "list",
+	Usage:     "List all releases of the specified software",
+	ArgsUsage: "[arguments...]",
 	Flags: []cli.Flag{
 		&cli.BoolFlag{
 			Name:  "semver",
 			Usage: "display parsed semver instead of the original version name.",
 		},
 	},
-	Action: func(c *cli.Context) error {
+	Action: func(ctx context.Context, c *cli.Command) error {
 		q, err := parser.Parse(c.Args().First())
 		if err != nil {
 			return err
 		}
 
 		fetcher := fetch.Direct{}
-		rs, err := q.Execute(c.Context, fetcher)
+		rs, err := q.Execute(ctx, fetcher)
 		if err != nil {
 			return err
 		}

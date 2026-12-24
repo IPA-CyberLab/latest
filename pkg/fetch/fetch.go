@@ -48,8 +48,7 @@ func (Direct) Fetch(ctx context.Context, softwareId string) (rs releases.Release
 		if err == nil {
 			return
 		} else {
-			var parseErr ferrors.ErrSoftwareIdParseFailed
-			if !errors.As(err, &parseErr) {
+			if _, ok := errors.AsType[ferrors.ErrSoftwareIdParseFailed](err); !ok {
 				return
 			}
 			zap.S().Debugf("%s", err)

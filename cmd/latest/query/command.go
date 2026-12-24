@@ -1,12 +1,13 @@
 package query
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 
 	"github.com/IPA-CyberLab/latest/pkg/fetch"
 	"github.com/IPA-CyberLab/latest/pkg/parser"
@@ -28,8 +29,11 @@ const (
 )
 
 var Command = &cli.Command{
-	Name:  "query",
-	Usage: "Query a release of specified software",
+	Name:      "query",
+	Usage:     "Query a release of specified software",
+	ArgsUsage: "[arguments...]",
+	// Filters are matched verbatim, so "a,b" is one filter, not two.
+	DisableSliceFlagSeparator: true,
 	Flags: []cli.Flag{
 		&cli.StringFlag{
 			Name:  "asset",
@@ -47,7 +51,7 @@ var Command = &cli.Command{
 			Usage:   "Apply filter to list of asset URLs.",
 		},
 	},
-	Action: func(c *cli.Context) error {
+	Action: func(ctx context.Context, c *cli.Command) error {
 		assetQ := AssetQueryNone
 		if c.IsSet("asset") {
 			s := c.String("asset")
@@ -80,7 +84,7 @@ var Command = &cli.Command{
 		}
 
 		fetcher := fetch.Direct{}
-		rs, err := q.Execute(c.Context, fetcher)
+		rs, err := q.Execute(ctx, fetcher)
 		if err != nil {
 			return err
 		}

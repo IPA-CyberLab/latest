@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"regexp"
 	"sort"
@@ -66,7 +66,7 @@ func githubHttpGet(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("Github API returned status %s", resp.Status)
 	}
 
-	bs, err := ioutil.ReadAll(resp.Body)
+	bs, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to read body of %s: %w", url, err)
 	}

@@ -2,6 +2,7 @@ package hashicorp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -17,8 +18,8 @@ import (
 const HandlerName = "hashicorp"
 const endpoint = "https://releases.hashicorp.com"
 
-func getHtml(ctx context.Context, productName string) ([]byte, error) {
-	url := fmt.Sprintf("%s/%s/", endpoint, productName)
+func getIndex(ctx context.Context, productName string) ([]byte, error) {
+	url := fmt.Sprintf("%s/%s/index.json", endpoint, productName)
 	return httpcli.Get(ctx, url)
 }
 
@@ -31,32 +32,30 @@ func Match(softwareId string) bool {
 	return ok
 }
 
-var reHref = regexp.MustCompile(`href=\"/\w+/([\w\+-\.]+)/\"`)
 var reEnt = regexp.MustCompile(`\+ent`)
-var assetSuffixes = []string{
-	"_SHA256SUMS",
-	"_SHA256SUMS.sig",
-	"_darwin_amd64.zip",
-	"_freebsd_386.zip",
-	"_freebsd_amd64.zip",
-	"_linux_386.zip",
-	"_linux_amd64.zip",
-	"_linux_arm64.zip",
-	"_linux_armelv5.zip",
-	"_linux_armhfv6.zip",
-	"_solaris_amd64.zip",
-	"_windows_386.zip",
-	"_windows_amd64.zip",
+
+type rawBuild struct {
+	URL string `json:"url"`
 }
 
-func Parse(softwareId string, htmlbs []byte) (releases.Releases, error) {
+type rawRelease struct {
+	Shasums          string     `json:"shasums"`
+	ShasumsSignature string     `json:"shasums_signature"`
+	Builds           []rawBuild `json:"builds"`
+}
+
+func Parse(softwareId string, jsonbs []byte) (releases.Releases, error) {
 	l := zap.S()
 
-	ms := reHref.FindAllSubmatch(htmlbs, -1)
-	rs := make(releases.Releases, 0, len(ms))
-	for _, m := range ms {
-		versionStr := string(m[1])
+	var index struct {
+		Versions map[string]rawRelease `json:"versions"`
+	}
+	if err := json.Unmarshal(jsonbs, &index); err != nil {
+		return nil, fmt.Errorf("Failed to parse response: %w", err)
+	}
 
+	rs := make(releases.Releases, 0, len(index.Versions))
+	for versionStr, rawr := range index.Versions {
 		if reEnt.MatchString(versionStr) {
 			// FIXME[P3]: support +ent
 			continue
@@ -68,19 +67,30 @@ func Parse(softwareId string, htmlbs []byte) (releases.Releases, error) {
 			continue
 		}
 
-		assetURLs := make([]string, 0, len(assetSuffixes))
-		for _, suffix := range assetSuffixes {
-			u := fmt.Sprintf("https://releases.hashicorp.com/%[1]s/%[2]s/%[1]s_%[2]s%[3]s", softwareId, versionStr, suffix)
-			assetURLs = append(assetURLs, u)
+		assetURLs := make([]string, 0, len(rawr.Builds)+2)
+		for _, filename := range []string{rawr.Shasums, rawr.ShasumsSignature} {
+			if filename != "" {
+				assetURLs = append(assetURLs, fmt.Sprintf("%s/%s/%s/%s", endpoint, softwareId, versionStr, filename))
+			}
+		}
+		for _, b := range rawr.Builds {
+			assetURLs = append(assetURLs, b.URL)
 		}
 
-		r := releases.Release{
+		rs = append(rs, releases.Release{
 			OriginalName: versionStr,
 			Version:      ver,
 			AssetURLs:    assetURLs,
-		}
-		rs = append(rs, r)
+		})
 	}
+
+	sort.Slice(rs, func(i, j int) bool {
+		if c := rs[i].Version.Compare(rs[j].Version); c != 0 {
+			return c > 0
+		}
+		// Map iteration order is random: keep equal versions deterministic.
+		return rs[i].OriginalName > rs[j].OriginalName
+	})
 
 	return rs, nil
 }
@@ -94,19 +104,10 @@ func Fetch(ctx context.Context, softwareId string) (releases.Releases, error) {
 		}
 	}
 
-	bs, err := getHtml(ctx, softwareId)
+	bs, err := getIndex(ctx, softwareId)
 	if err != nil {
 		return nil, err
 	}
 
-	rs, err := Parse(softwareId, bs)
-	if err != nil {
-		return nil, err
-	}
-
-	sort.SliceStable(rs, func(i, j int) bool {
-		return rs[i].Version.GT(rs[j].Version)
-	})
-
-	return rs, nil
+	return Parse(softwareId, bs)
 }
